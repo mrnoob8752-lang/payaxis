@@ -34,7 +34,7 @@ input{width:100%;padding:14px 15px;border:1.5px solid #ded5f5;border-radius:13px
 <div class="status"><span>9:41</span><span>▴ ◉ ▰</span></div>
 <section id="splash" class="content splash"><div class="brand"><div class="logo">℘</div><div class="brandname">PayAxis</div></div><div class="tagline">Activate • Run • Earn</div><p style="margin-top:130px;font-size:13px">◇ Your Trusted<br>Banking Partner</p><button class="btn" onclick="show('login')">Get Started</button></section>
 <section id="login" class="hidden" style="display:flex;flex-direction:column;flex:1">
-<div class="top"></div><div class="content center"><div class="brand"><div class="logo">℘</div><div class="brandname">PayAxis</div></div><h3>Login to your account</h3><input id="email" type="email" placeholder="✉  Email Address"><input id="password" type="password" placeholder="♙  Password"><p class="small" style="text-align:left">☑ Remember Me <span class="link" style="float:right" onclick="alert('Password reset can be connected in the production build.')">Forgot Password?</span></p><button class="btn" onclick="login()">Login</button><p>or</p><button class="btn light" onclick="demoLogin()">🌐 Continue with Google</button><p class="small">Don't have an account? <span class="link" onclick="alert('Registration will be connected in the production build.')">Register</span></p></div></section>
+<div class="top"></div><div class="content center"><div class="brand"><div class="logo">℘</div><div class="brandname">PayAxis</div></div><h3>Login with your mobile number</h3><input id="phone" type="tel" inputmode="tel" value="+91" placeholder="+91 Mobile Number"><div id="otpArea" class="hidden"><input id="otp" type="text" inputmode="numeric" autocomplete="one-time-code" placeholder="Enter 6-digit OTP"></div><div id="recaptcha-container"></div><button class="btn" id="otpButton" onclick="sendPhoneOTP()">Send OTP</button><button class="btn hidden" id="verifyButton" onclick="verifyPhoneOTP()">Verify & Continue</button><p class="small" id="authMessage">We'll send a one-time password by SMS.</p></div></section>
 <section id="home" class="hidden" style="display:flex;flex-direction:column;flex:1">
 <div class="content"><div class="welcome"><div style="display:flex;align-items:center;gap:12px"><div class="avatar">●</div><div><small>Welcome,</small><div style="font-size:19px;font-weight:750" id="welcomeName">John Doe</div></div></div><span style="font-size:23px">♧</span></div>
 <div class="card statuscard"><div class="check">✓</div><b id="accountStatus">No Active Account</b><div class="small" style="margin-top:5px">Add an account to get started</div></div>
@@ -51,12 +51,27 @@ input{width:100%;padding:14px 15px;border:1.5px solid #ded5f5;border-radius:13px
 <section id="support" class="hidden" style="display:flex;flex-direction:column;flex:1"><div class="top">Support</div><div class="content"><div class="card"><h3>Need help?</h3><p class="small">Contact the PayAxis support team for assistance.</p><button class="btn light" onclick="alert('Add your official support contact before launch.')">Contact Support</button></div></div><nav class="nav"><button onclick="show('home')"><b>◆</b>Home</button><button onclick="show('transactions')"><b>⇄</b>Transactions</button><button class="active"><b>♧</b>Support</button><button onclick="show('profile')"><b>♙</b>Profile</button></nav></section>
 </main>
 <script>
-const screens=['splash','login','home','add','payment','verify','activated','run','transactions','profile','support'];let selected='Current',activeAccount=false,userEmail='john@example.com';
+const screens=['splash','login','home','add','payment','verify','activated','run','transactions','profile','support'];let selected='Current',activeAccount=false,userPhone='';
 function show(id){screens.forEach(s=>document.getElementById(s).classList.toggle('hidden',s!==id));}
-function login(){userEmail=document.getElementById('email').value||'john@example.com';document.getElementById('welcomeName').textContent=userEmail.split('@')[0];document.getElementById('profileName').textContent=userEmail.split('@')[0];document.getElementById('profileEmail').textContent=userEmail;show('home')}
-function demoLogin(){login()}
-function renderChoices(){document.getElementById('choices').innerHTML=[['Savings','49','🏦'],['Corporate','49','🏦'],['Current','99','🏛️']].map(([n,p,ic])=>'<div class="choice '+(selected===n?'selected':'')+'" onclick="selected=\''+n+'\';renderChoices()"><span class="bankicon">'+ic+'</span><span class="desc">'+n+' Account<br>Charge: '+p+' USDT</span><span class="radio"></span></div>').join('')}
+function setAuthMessage(message,isError=false){const el=document.getElementById('authMessage');el.textContent=message;el.style.color=isError?'#b42318':'#746c9b'}
+function onPhoneLogin(phone){userPhone=phone;document.getElementById('welcomeName').textContent=phone;document.getElementById('profileName').textContent=phone;document.getElementById('profileEmail').textContent=phone;show('home')}
+function renderChoices(){document.getElementById('choices').innerHTML=[['Savings','49','🏦'],['Corporate','49','🏦'],['Current','99','🏛️']].map(([n,p,ic])=>'<div class="choice '+(selected===n?'selected':'')+'" onclick="selected=\\''+n+'\\';renderChoices()"><span class="bankicon">'+ic+'</span><span class="desc">'+n+' Account<br>Charge: '+p+' USDT</span><span class="radio"></span></div>').join('')}
 function continuePayment(){document.getElementById('payTitle').textContent=selected+' Account Activation Fee';document.getElementById('payAmount').textContent=(selected==='Current'?'99':'49')+' USDT';show('payment')}
 function runAccount(){if(!activeAccount){alert('No verified active account is available yet.');return}alert('No live banking connection is configured in this preview.')}
 renderChoices();setTimeout(()=>{if(!document.getElementById('splash').classList.contains('hidden'))show('login')},1800);
+</script>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
+import { getAuth, RecaptchaVerifier, signInWithPhoneNumber } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
+const firebaseConfig={apiKey:"AIzaSyAlPKMV5E5jQV10cXdxwyYiC0zjzeTjmrc",authDomain:"payaxis-a759a.firebaseapp.com",projectId:"payaxis-a759a",storageBucket:"payaxis-a759a.firebasestorage.app",messagingSenderId:"151353490062",appId:"1:151353490062:web:c48a7b77e95789fc2267df"};
+const app=initializeApp(firebaseConfig);const auth=getAuth(app);let confirmationResult=null;let verifier=null;
+window.sendPhoneOTP=async function(){const phone=document.getElementById('phone').value.trim();if(!/^\\+[1-9]\\d{7,14}$/.test(phone)){setAuthMessage('Enter your full mobile number with country code, e.g. +919876543210.',true);return}
+try{document.getElementById('otpButton').disabled=true;setAuthMessage('Preparing secure verification…');if(!verifier){verifier=new RecaptchaVerifier(auth,'recaptcha-container',{size:'invisible'});}
+confirmationResult=await signInWithPhoneNumber(auth,phone,verifier);document.getElementById('otpArea').classList.remove('hidden');document.getElementById('otpButton').classList.add('hidden');document.getElementById('verifyButton').classList.remove('hidden');setAuthMessage('OTP sent. Check your SMS messages.');}
+catch(e){setAuthMessage(e.message||'Could not send OTP. Please try again.',true);document.getElementById('otpButton').disabled=false;if(verifier){try{verifier.clear()}catch{}verifier=null}}
+};
+window.verifyPhoneOTP=async function(){const code=document.getElementById('otp').value.trim();if(!/^\\d{6}$/.test(code)){setAuthMessage('Enter the 6-digit OTP.',true);return}
+try{document.getElementById('verifyButton').disabled=true;const result=await confirmationResult.confirm(code);onPhoneLogin(result.user.phoneNumber);}
+catch(e){setAuthMessage(e.message||'OTP verification failed. Check the code and try again.',true);document.getElementById('verifyButton').disabled=false}
+};
 </script></body></html>
