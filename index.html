@@ -55,7 +55,8 @@ const screens=['splash','login','home','add','payment','verify','activated','run
 function show(id){screens.forEach(s=>document.getElementById(s).classList.toggle('hidden',s!==id));}
 function setAuthMessage(message,isError=false){const el=document.getElementById('authMessage');el.textContent=message;el.style.color=isError?'#b42318':'#746c9b'}
 function onPhoneLogin(phone){userPhone=phone;document.getElementById('welcomeName').textContent=phone;document.getElementById('profileName').textContent=phone;document.getElementById('profileEmail').textContent=phone;show('home')}
-function renderChoices(){document.getElementById('choices').innerHTML=[['Savings','49','🏦'],['Corporate','49','🏦'],['Current','99','🏛️']].map(([n,p,ic])=>'<div class="choice '+(selected===n?'selected':'')+'" onclick="selected=\\''+n+'\\';renderChoices()"><span class="bankicon">'+ic+'</span><span class="desc">'+n+' Account<br>Charge: '+p+' USDT</span><span class="radio"></span></div>').join('')}
+function selectAccount(name){selected=name;renderChoices()}
+function renderChoices(){document.getElementById('choices').innerHTML=[['Savings','49','🏦'],['Corporate','49','🏦'],['Current','99','🏛️']].map(([n,p,ic])=>'<div class="choice '+(selected===n?'selected':'')+'" onclick="selectAccount(\''+n+'\')"><span class="bankicon">'+ic+'</span><span class="desc">'+n+' Account<br>Charge: '+p+' USDT</span><span class="radio"></span></div>').join('')}
 function continuePayment(){document.getElementById('payTitle').textContent=selected+' Account Activation Fee';document.getElementById('payAmount').textContent=(selected==='Current'?'99':'49')+' USDT';show('payment')}
 function runAccount(){if(!activeAccount){alert('No verified active account is available yet.');return}alert('No live banking connection is configured in this preview.')}
 renderChoices();setTimeout(()=>{if(!document.getElementById('splash').classList.contains('hidden'))show('login')},1800);
