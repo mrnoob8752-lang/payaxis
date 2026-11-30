@@ -34,7 +34,7 @@ input{width:100%;padding:14px 15px;border:1.5px solid #ded5f5;border-radius:13px
 <div class="status"><span>9:41</span><span>▴ ◉ ▰</span></div>
 <section id="splash" class="content splash"><div class="brand"><div class="logo">℘</div><div class="brandname">PayAxis</div></div><div class="tagline">Activate • Run • Earn</div><p style="margin-top:130px;font-size:13px">◇ Your Trusted<br>Banking Partner</p><button class="btn" onclick="show('login')">Get Started</button></section>
 <section id="login" class="hidden" style="display:flex;flex-direction:column;flex:1">
-<div class="top"></div><div class="content center"><div class="brand"><div class="logo">℘</div><div class="brandname">PayAxis</div></div><h3>Login with your mobile number</h3><input id="phone" type="tel" inputmode="tel" value="+91" placeholder="+91 Mobile Number"><div id="otpArea" class="hidden"><input id="otp" type="text" inputmode="numeric" autocomplete="one-time-code" placeholder="Enter 6-digit OTP"></div><div id="recaptcha-container"></div><button class="btn" id="otpButton" onclick="sendPhoneOTP()">Send OTP</button><button class="btn hidden" id="verifyButton" onclick="verifyPhoneOTP()">Verify & Continue</button><p class="small" id="authMessage">We'll send a one-time password by SMS.</p></div></section>
+<div class="top"></div><div class="content center"><div class="brand"><div class="logo">℘</div><div class="brandname">PayAxis</div></div><h3 id="authHeading">Create your PayAxis account</h3><input id="email" type="email" autocomplete="email" placeholder="Email address"><input id="password" type="password" autocomplete="new-password" placeholder="Create password"><button class="btn" id="authButton" onclick="submitEmailAuth()">Create Account &amp; Send Verification</button><button class="btn light" id="authModeButton" onclick="toggleAuthMode()">Already registered? Login</button><button class="btn light hidden" id="resendButton" onclick="resendVerification()">Resend verification email</button><button class="btn light hidden" id="checkVerifiedButton" onclick="checkEmailVerified()">I've verified my email</button><p class="small" id="authMessage">Email verification is required to access PayAxis.</p></div></section>
 <section id="home" class="hidden" style="display:flex;flex-direction:column;flex:1">
 <div class="content"><div class="welcome"><div style="display:flex;align-items:center;gap:12px"><div class="avatar">●</div><div><small>Welcome,</small><div style="font-size:19px;font-weight:750" id="welcomeName">John Doe</div></div></div><span style="font-size:23px">♧</span></div>
 <div class="card statuscard"><div class="check">✓</div><b id="accountStatus">No Active Account</b><div class="small" style="margin-top:5px">Add an account to get started</div></div>
@@ -63,16 +63,61 @@ renderChoices();setTimeout(()=>{if(!document.getElementById('splash').classList.
 </script>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
-import { getAuth, RecaptchaVerifier, signInWithPhoneNumber } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
+import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendEmailVerification, reload, signOut } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
 const firebaseConfig={apiKey:"AIzaSyAlPKMV5E5jQV10cXdxwyYiC0zjzeTjmrc",authDomain:"payaxis-a759a.firebaseapp.com",projectId:"payaxis-a759a",storageBucket:"payaxis-a759a.firebasestorage.app",messagingSenderId:"151353490062",appId:"1:151353490062:web:c48a7b77e95789fc2267df"};
-const app=initializeApp(firebaseConfig);const auth=getAuth(app);let confirmationResult=null;let verifier=null;
-window.sendPhoneOTP=async function(){const phone=document.getElementById('phone').value.trim();if(!/^\+[1-9]\d{7,14}$/.test(phone)){setAuthMessage('Enter your full mobile number with country code, e.g. +919876543210.',true);return}
-try{document.getElementById('otpButton').disabled=true;setAuthMessage('Preparing secure verification…');if(!verifier){verifier=new RecaptchaVerifier(auth,'recaptcha-container',{size:'invisible'});}
-confirmationResult=await signInWithPhoneNumber(auth,phone,verifier);document.getElementById('otpArea').classList.remove('hidden');document.getElementById('otpButton').classList.add('hidden');document.getElementById('verifyButton').classList.remove('hidden');setAuthMessage('OTP sent. Check your SMS messages.');}
-catch(e){setAuthMessage(e.message||'Could not send OTP. Please try again.',true);document.getElementById('otpButton').disabled=false;if(verifier){try{verifier.clear()}catch{}verifier=null}}
+const app=initializeApp(firebaseConfig);
+const auth=getAuth(app);
+let authMode="register";
+function authMessage(message,error=false){const el=document.getElementById("authMessage");el.textContent=message;el.style.color=error?"#b42318":"#746c9b";}
+window.toggleAuthMode=function(){
+ authMode=authMode==="register"?"login":"register";
+ document.getElementById("authHeading").textContent=authMode==="register"?"Create your PayAxis account":"Login to PayAxis";
+ document.getElementById("password").autocomplete=authMode==="register"?"new-password":"current-password";
+ document.getElementById("authButton").textContent=authMode==="register"?"Create Account & Send Verification":"Login";
+ document.getElementById("authModeButton").textContent=authMode==="register"?"Already registered? Login":"New to PayAxis? Create account";
+ document.getElementById("resendButton").classList.add("hidden");
+ document.getElementById("checkVerifiedButton").classList.add("hidden");
+ authMessage(authMode==="register"?"Email verification is required to access PayAxis.":"Enter your registered email and password.");
 };
-window.verifyPhoneOTP=async function(){const code=document.getElementById('otp').value.trim();if(!/^\d{6}$/.test(code)){setAuthMessage('Enter the 6-digit OTP.',true);return}
-try{document.getElementById('verifyButton').disabled=true;const result=await confirmationResult.confirm(code);onPhoneLogin(result.user.phoneNumber);}
-catch(e){setAuthMessage(e.message||'OTP verification failed. Check the code and try again.',true);document.getElementById('verifyButton').disabled=false}
+window.submitEmailAuth=async function(){
+ const email=document.getElementById("email").value.trim();
+ const password=document.getElementById("password").value;
+ if(!email.includes("@")||!email.includes(".")){authMessage("Enter a valid email address.",true);return;}
+ if(password.length<6){authMessage("Password must be at least 6 characters.",true);return;}
+ const button=document.getElementById("authButton");button.disabled=true;
+ try{
+  if(authMode==="register"){
+   const credential=await createUserWithEmailAndPassword(auth,email,password);
+   await sendEmailVerification(credential.user);
+   document.getElementById("resendButton").classList.remove("hidden");
+   document.getElementById("checkVerifiedButton").classList.remove("hidden");
+   authMessage("Verification email sent to "+email+". Open the email and click its verification link, then return here.");
+  }else{
+   const credential=await signInWithEmailAndPassword(auth,email,password);
+   await reload(credential.user);
+   if(!auth.currentUser.emailVerified){
+    await sendEmailVerification(auth.currentUser);
+    document.getElementById("resendButton").classList.remove("hidden");
+    document.getElementById("checkVerifiedButton").classList.remove("hidden");
+    authMessage("Your email is not verified. We sent another verification email. Verify it before continuing.",true);
+   }else{onPhoneLogin(auth.currentUser.email);}
+  }
+ }catch(e){
+  const messages={"auth/email-already-in-use":"This email is already registered. Switch to Login.","auth/invalid-credential":"Email or password is incorrect.","auth/weak-password":"Choose a stronger password (at least 6 characters).","auth/too-many-requests":"Too many attempts. Please try again later."};
+  authMessage(messages[e.code]||e.message||"Authentication failed.",true);
+ }finally{button.disabled=false;}
 };
+window.resendVerification=async function(){
+ try{if(!auth.currentUser){authMessage("Please register or login again first.",true);return;}await sendEmailVerification(auth.currentUser);authMessage("Verification email sent to "+auth.currentUser.email+".");}
+ catch(e){authMessage(e.message||"Could not send verification email.",true);}
+};
+window.checkEmailVerified=async function(){
+ try{
+  if(!auth.currentUser){authMessage("Please login again after verifying your email.",true);return;}
+  await reload(auth.currentUser);
+  if(auth.currentUser.emailVerified){onPhoneLogin(auth.currentUser.email);}
+  else{authMessage("Email is not verified yet. Open the link in your inbox, then try again.",true);}
+ }catch(e){authMessage(e.message||"Could not check verification status.",true);}
+};
+window.logoutPayAxis=async function(){try{await signOut(auth);show("login");}catch(e){alert(e.message||"Could not log out.");}};
 </script></body></html>
