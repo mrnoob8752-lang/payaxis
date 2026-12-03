@@ -4,6 +4,25 @@ service cloud.firestore {
     function signedIn() { return request.auth != null && request.auth.token.email_verified == true; }
     function isAdmin() { return signedIn() && request.auth.token.email == 'mrnoob8752@gmail.com'; }
 
+    match /withdrawalRequests/{requestId} {
+      allow create: if signedIn()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.amountUSDT is number
+        && request.resource.data.amountUSDT > 0
+        && request.resource.data.status == 'pending'
+        && request.resource.data.testReference is string
+        && request.resource.data.testReference.size() <= 200
+        && request.resource.data.keys().hasOnly(['uid','email','amountUSDT','testReference','status','createdAt']);
+      allow read: if signedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+      allow update: if isAdmin()
+        && resource.data.status == 'pending'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','reviewedAt','reviewedBy'])
+        && request.resource.data.status in ['approved','rejected']
+        && request.resource.data.reviewedBy == request.auth.token.email;
+      allow delete: if false;
+    }
+
     match /payments/{paymentId} {
       allow create: if signedIn()
         && request.resource.data.uid == request.auth.uid
