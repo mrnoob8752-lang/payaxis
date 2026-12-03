@@ -15,7 +15,9 @@ service cloud.firestore {
         && request.resource.data.txHash is string
         && request.resource.data.txHash.size() >= 8
         && request.resource.data.txHash.size() <= 200
-        && request.resource.data.keys().hasOnly(['uid','email','accountType','amountUSDT','network','txHash','note','status','createdAt']);
+        && request.resource.data.screenshotDataUrl is string
+        && request.resource.data.screenshotDataUrl.size() <= 820000
+        && request.resource.data.keys().hasOnly(['uid','email','accountType','amountUSDT','network','txHash','note','screenshotDataUrl','status','createdAt']);
       allow read: if signedIn() && (resource.data.uid == request.auth.uid || isAdmin());
       allow update: if isAdmin()
         && resource.data.status == 'pending'
